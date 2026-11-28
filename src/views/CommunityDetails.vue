@@ -724,7 +724,24 @@ import {
   injectRemoteTranslations,
   hexToRgba,
   getBadgeStyle,
+  detectAssetArch,
+  buildDownloadLabel,
+  ARCH_DEFAULTS,
 } from "@/versions";
+
+// Extensões de instalador reconhecidas, da mais específica para a mais genérica
+const ASSET_EXTENSIONS = [
+  ".tar.gz",
+  ".tar.xz",
+  ".appimage",
+  ".exe",
+  ".msi",
+  ".dmg",
+  ".pkg",
+  ".deb",
+  ".rpm",
+  ".zip",
+];
 
 export default {
   name: "CommunityDetails",
@@ -836,59 +853,97 @@ export default {
         );
       }
 
+      const versionTag = (rel.tag_name || rel.name || "").trim();
+
       return assets.map((a) => {
         const n = (a.name || "").toLowerCase();
         let icon = "fa fa-download";
-        let label = a.name;
-        const isUniversal = n.includes("universal");
-        const isArm =
-          !isUniversal &&
-          (n.includes("arm64") || n.includes("aarch64") || n.includes("-arm"));
+        let ext = null;
+        let portable = false;
 
-        if (n.endsWith(".exe")) {
-          icon = "fa fa-windows";
-          label = ".exe";
-        } else if (n.endsWith(".msi")) {
-          icon = "fa fa-windows";
-          label = ".msi";
-        } else if (n.endsWith(".dmg")) {
-          icon = "fa fa-apple";
-          label = isUniversal
-            ? ".dmg (Universal: Intel & ARM)"
-            : isArm
-              ? ".dmg (ARM)"
-              : ".dmg (Intel)";
-        } else if (n.endsWith(".pkg")) {
-          icon = "fa fa-apple";
-          label = isUniversal
-            ? ".pkg (Universal: Intel & ARM)"
-            : isArm
-              ? ".pkg (ARM)"
-              : ".pkg (Intel)";
-        } else if (n.endsWith(".appimage")) {
-          icon = "fa fa-linux";
-          label = ".AppImage";
-        } else if (n.endsWith(".deb")) {
-          icon = "fa fa-linux";
-          label = ".deb";
-        } else if (n.endsWith(".rpm")) {
-          icon = "fa fa-linux";
-          label = ".rpm";
-        } else if (n.endsWith(".tar.gz") || n.endsWith(".tar.xz")) {
-          icon = "fa fa-linux";
-          label = ".tar.gz";
-        } else if (n.endsWith(".zip")) {
-          icon = "fa fa-file-archive-o";
-          label = ".zip";
+        // Extensão reconhecida do arquivo (a mais específica primeiro)
+        const fileExt = ASSET_EXTENSIONS.find((e) => n.endsWith(e));
+
+        switch (fileExt) {
+          case ".exe":
+            icon = "fa fa-windows";
+            ext = "exe";
+            portable = n.includes("portable");
+            break;
+          case ".msi":
+            icon = "fa fa-windows";
+            ext = "msi";
+            break;
+          case ".dmg":
+            icon = "fa fa-apple";
+            ext = "dmg";
+            break;
+          case ".pkg":
+            icon = "fa fa-apple";
+            ext = "pkg";
+            break;
+          case ".appimage":
+            icon = "fa fa-linux";
+            ext = "AppImage";
+            break;
+          case ".deb":
+            icon = "fa fa-linux";
+            ext = "deb";
+            break;
+          case ".rpm":
+            icon = "fa fa-linux";
+            ext = "rpm";
+            break;
+          case ".tar.gz":
+            icon = "fa fa-linux";
+            ext = "tar.gz";
+            break;
+          case ".tar.xz":
+            icon = "fa fa-linux";
+            ext = "tar.xz";
+            break;
+          case ".zip":
+            icon = "fa fa-file-archive-o";
+            ext = "zip";
+            break;
         }
 
         const sizeMb = a.size
           ? (a.size / (1024 * 1024)).toFixed(0) + " MB"
           : "";
+
+        // Asset desconhecido: mantém o nome completo do arquivo como rótulo
+        if (!ext) {
+          return {
+            url: a.browser_download_url,
+            name: a.name,
+            label: a.name,
+            icon,
+            size: sizeMb,
+          };
+        }
+
+        let arch = detectAssetArch(a.name);
+        if (!arch) {
+          if (ext === "zip") {
+            const isMac =
+              n.includes("mac") || n.includes("darwin") || n.includes("osx");
+            arch = isMac ? ARCH_DEFAULTS.mac : ARCH_DEFAULTS.windows;
+          } else {
+            arch =
+              ARCH_DEFAULTS[ext.toLowerCase()] || ARCH_DEFAULTS.windows;
+          }
+        }
+
         return {
           url: a.browser_download_url,
           name: a.name,
-          label,
+          label: buildDownloadLabel({
+            version: versionTag,
+            ext,
+            arch,
+            portable,
+          }),
           icon,
           size: sizeMb,
         };

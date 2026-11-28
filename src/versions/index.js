@@ -42,6 +42,81 @@ export function getActiveVersions() {
 }
 
 /**
+ * Nome do asset já indica 64 bits (x86_64, x64, amd64...)?
+ * Usado para não confundir "x86_64" com "x86" (32-bit).
+ */
+function isAsset64Bit(name) {
+  const n = String(name || "").toLowerCase();
+  return (
+    n.includes("x86_64") ||
+    n.includes("x86-64") ||
+    n.includes("amd64") ||
+    n.includes("x64")
+  );
+}
+
+/**
+ * Detecta a arquitetura a partir do nome do asset publicado na release.
+ * Retorna "Universal" | "ARM64" | "32-bit" | null
+ */
+export function detectAssetArch(name) {
+  const n = String(name || "").toLowerCase();
+  if (!n) return null;
+  if (n.includes("universal")) return "Universal";
+  if (
+    n.includes("arm64") ||
+    n.includes("aarch64") ||
+    /(^|[-_.])arm([-_.]|$)/.test(n)
+  ) {
+    return "ARM64";
+  }
+  if (
+    !isAsset64Bit(n) &&
+    (n.includes("ia32") ||
+      n.includes("i386") ||
+      n.includes("i686") ||
+      n.includes("x86") ||
+      n.includes("32bit") ||
+      n.includes("32-bit"))
+  ) {
+    return "32-bit";
+  }
+  return null;
+}
+
+/**
+ * Arquitetura padrão quando o nome do asset não indica nenhuma.
+ */
+export const ARCH_DEFAULTS = {
+  linux: "x86_64",
+  mac: "Intel",
+  windows: "x64",
+  exe: "x64",
+  msi: "x64",
+  appimage: "x86_64",
+  deb: "x86_64",
+  rpm: "x86_64",
+  "tar.gz": "x86_64",
+  "tar.xz": "x86_64",
+  flatpak: "x86_64",
+  snap: "x86_64",
+  dmg: "Intel",
+  pkg: "Intel",
+};
+
+/**
+ * Monta o rótulo do botão de download no formato:
+ * [versão].[extensão] [arquitetura] (ex.: "v1.2.0 (Beta).deb x86_64").
+ */
+export function buildDownloadLabel({ version, ext, arch, portable } = {}) {
+  const v = String(version || "").trim();
+  const prefix = v ? `${v}.` : ".";
+  const archSuffix = arch ? ` ${arch}` : "";
+  const portableSuffix = portable ? " (portátil)" : "";
+  return `${prefix}${ext}${archSuffix}${portableSuffix}`;
+}
+
+/**
  * Retorna os links de download estruturados por plataforma,
  * priorizando os assets reais da release mais recente do GitHub.
  */
@@ -64,6 +139,22 @@ export function getVersionDownloads(versionData, $t) {
     (versionData?.repo
       ? `https://github.com/${versionData.repo}/releases`
       : "https://github.com/louvorja");
+
+  // Versão exibida nos rótulos dos botões (tag completa, com o estágio quando houver)
+  const versionTag = (
+    versionData?.versionTag ||
+    latestRelease?.tag_name ||
+    ""
+  ).trim();
+
+  // Rótulo padrão: [versão].[extensão] [arquitetura]
+  const makeLabel = (assetName, ext, platform, portable = false) =>
+    buildDownloadLabel({
+      version: versionTag,
+      ext,
+      arch: detectAssetArch(assetName) || ARCH_DEFAULTS[platform],
+      portable,
+    });
 
   // Extensões e sufixos ignorados (metadados de update, checksums, assinaturas)
   const IGNORED_EXTENSIONS = [
@@ -104,52 +195,48 @@ export function getVersionDownloads(versionData, $t) {
 
     // LINUX
     if (lower.endsWith(".appimage")) {
-      const isArm = lower.includes("arm64") || lower.includes("aarch64");
       linuxLinks.push({
-        label: isArm
-          ? "Baixar .AppImage (ARM64)"
-          : t("community_versions.dl_linux_appimage") || "Baixar .AppImage",
+        label: makeLabel(name, "AppImage", "linux"),
         ext: "appimage",
+        arch: detectAssetArch(name) || ARCH_DEFAULTS.linux,
         icon: "fa fa-download",
         size,
         url,
       });
     } else if (lower.endsWith(".deb")) {
-      const isArm = lower.includes("arm64") || lower.includes("aarch64");
       linuxLinks.push({
-        label: isArm
-          ? "Baixar pacote .deb (ARM64)"
-          : t("community_versions.dl_linux_deb") || "Baixar pacote .deb",
+        label: makeLabel(name, "deb", "linux"),
         ext: "deb",
+        arch: detectAssetArch(name) || ARCH_DEFAULTS.linux,
         icon: "fa fa-download",
         size,
         url,
       });
     } else if (lower.endsWith(".rpm")) {
-      const isArm = lower.includes("arm64") || lower.includes("aarch64");
       linuxLinks.push({
-        label: isArm
-          ? "Baixar pacote .rpm (ARM64)"
-          : t("community_versions.dl_linux_rpm") || "Baixar pacote .rpm",
+        label: makeLabel(name, "rpm", "linux"),
         ext: "rpm",
+        arch: detectAssetArch(name) || ARCH_DEFAULTS.linux,
         icon: "fa fa-download",
         size,
         url,
       });
     } else if (lower.endsWith(".tar.gz") || lower.endsWith(".tar.xz")) {
-      const ext = lower.endsWith(".tar.gz") ? ".tar.gz" : ".tar.xz";
+      const ext = lower.endsWith(".tar.gz") ? "tar.gz" : "tar.xz";
       linuxLinks.push({
-        label: `Baixar arquivo ${ext}`,
+        label: makeLabel(name, ext, "linux"),
         ext: "tar",
+        arch: detectAssetArch(name) || ARCH_DEFAULTS.linux,
         icon: "fa fa-download",
         size,
         url,
       });
     } else if (lower.endsWith(".flatpak") || lower.endsWith(".snap")) {
-      const ext = lower.endsWith(".flatpak") ? ".flatpak" : ".snap";
+      const ext = lower.endsWith(".flatpak") ? "flatpak" : "snap";
       linuxLinks.push({
-        label: `Baixar pacote ${ext}`,
-        ext: ext.replace(".", ""),
+        label: makeLabel(name, ext, "linux"),
+        ext,
+        arch: detectAssetArch(name) || ARCH_DEFAULTS.linux,
         icon: "fa fa-download",
         size,
         url,
@@ -162,35 +249,18 @@ export function getVersionDownloads(versionData, $t) {
       const isUniversal = lower.includes("universal");
       const isArm =
         !isUniversal &&
-        !isUniversal &&
         (lower.includes("arm64") ||
           lower.includes("aarch64") ||
           lower.includes("apple"));
-      const ext = lower.endsWith(".dmg") ? ".dmg" : ".pkg";
-      let label = "";
-      if (isUniversal) {
-        label =
-          t("community_versions.dl_mac_dmg_universal") ||
-          `Baixar ${ext} (Universal: Intel & ARM)`;
-      } else if (isArm) {
-        label = t("community_versions.dl_mac_dmg_arm") || `Baixar ${ext} (ARM)`;
-      } else {
-        label =
-          t("community_versions.dl_mac_dmg_intel") || `Baixar ${ext} (Intel)`;
-      }
+      const ext = lower.endsWith(".dmg") ? "dmg" : "pkg";
+      const arch = isUniversal ? "Universal" : isArm ? "ARM64" : "Intel";
 
       macLinks.push({
-        label: isUniversal
-          ? t("community_versions.dl_mac_dmg_universal") ||
-            `Baixar ${ext} (Intel e Apple Silicon)`
-          : isArm
-            ? t("community_versions.dl_mac_dmg_arm") || `Baixar ${ext} (ARM)`
-            : t("community_versions.dl_mac_dmg_intel") ||
-              `Baixar ${ext} (Intel)`,
-        ext: ext.replace(".", ""),
+        label: buildDownloadLabel({ version: versionTag, ext, arch }),
+        ext,
+        arch,
         isUniversal,
         isArm,
-        isUniversal,
         icon: "fa fa-apple",
         size,
         url,
@@ -204,17 +274,12 @@ export function getVersionDownloads(versionData, $t) {
       const isUniversal = lower.includes("universal");
       const isArm =
         !isUniversal && (lower.includes("arm64") || lower.includes("aarch64"));
-      let label = "";
-      if (isUniversal) {
-        label = "Baixar .zip (Universal: Intel & ARM)";
-      } else if (isArm) {
-        label = "Baixar .zip (ARM)";
-      } else {
-        label = "Baixar .zip (Intel)";
-      }
+      const arch = isUniversal ? "Universal" : isArm ? "ARM64" : "Intel";
+
       macLinks.push({
-        label,
+        label: buildDownloadLabel({ version: versionTag, ext: "zip", arch }),
         ext: "zip",
+        arch,
         isUniversal,
         isArm,
         icon: "fa fa-apple",
@@ -226,28 +291,27 @@ export function getVersionDownloads(versionData, $t) {
     // WINDOWS
     else if (lower.endsWith(".exe")) {
       const isPortable = lower.includes("portable");
-      const isArm = lower.includes("arm64");
-      const is32 =
-        lower.includes("ia32") ||
-        lower.includes("x86") ||
-        lower.includes("32bit");
-      let label =
-        t("community_versions.dl_win_exe") || "Baixar instalador .exe";
-      if (isPortable) label = "Baixar versão portátil .exe";
-      else if (isArm) label = "Baixar instalador .exe (ARM64)";
-      else if (is32) label = "Baixar instalador .exe (32-bit)";
+      const arch = detectAssetArch(name) || ARCH_DEFAULTS.windows;
 
       winLinks.push({
-        label,
+        label: buildDownloadLabel({
+          version: versionTag,
+          ext: "exe",
+          arch,
+          portable: isPortable,
+        }),
         ext: "exe",
+        arch,
         icon: "fa fa-download",
         size,
         url,
       });
     } else if (lower.endsWith(".msi")) {
+      const arch = detectAssetArch(name) || ARCH_DEFAULTS.msi;
       winLinks.push({
-        label: "Baixar instalador .msi",
+        label: buildDownloadLabel({ version: versionTag, ext: "msi", arch }),
         ext: "msi",
+        arch,
         icon: "fa fa-download",
         size,
         url,
@@ -257,9 +321,11 @@ export function getVersionDownloads(versionData, $t) {
       (lower.includes("win") ||
         (!lower.includes("mac") && !lower.includes("linux")))
     ) {
+      const arch = detectAssetArch(name) || ARCH_DEFAULTS.windows;
       winLinks.push({
-        label: "Baixar versão portátil .zip",
+        label: buildDownloadLabel({ version: versionTag, ext: "zip", arch }),
         ext: "zip",
+        arch,
         icon: "fa fa-download",
         size,
         url,
