@@ -304,13 +304,52 @@ async function findValidImage(cdnBaseUrl, rawBaseUrl, name) {
 }
 
 /**
+ * Retorna a release que deve ser destacada no site:
+ * 1. A mais recente entre as releases estáveis (não pré-lançamento);
+ * 2. Se não existir nenhuma estável, a pré-release mais recente.
+ */
+export function getPrimaryRelease(releases) {
+  if (!Array.isArray(releases) || releases.length === 0) return null;
+
+  const publishTime = (r) =>
+    new Date(r?.published_at || r?.created_at || 0).getTime() || 0;
+  const byNewest = (a, b) => publishTime(b) - publishTime(a);
+
+  const visible = releases.filter((r) => r && r.draft !== true);
+  const stable = visible.filter((r) => r.prerelease !== true).sort(byNewest);
+  const prerelease = visible.filter((r) => r.prerelease === true).sort(byNewest);
+
+  return stable[0] || prerelease[0] || null;
+}
+
+/**
+ * Reordena as releases colocando a release destacada (estável mais recente ou,
+ * na falta dela, a pré-release mais recente) em primeiro lugar.
+ * O restante mantém a ordem original do GitHub (mais recente primeiro).
+ */
+export function prioritizeReleases(releases) {
+  if (!Array.isArray(releases) || releases.length === 0) return [];
+  const primary = getPrimaryRelease(releases);
+  if (!primary) return releases;
+
+  const isPrimary = (r) =>
+    r === primary || (r?.id != null && r.id === primary.id);
+
+  return [primary, ...releases.filter((r) => !isPrimary(r))];
+}
+
+/**
  * Monta o objeto unificado da versão combinando as configurações locais vivas (registry.js)
  * com os dados e assets obtidos remotamente (GitHub).
  */
 function assembleVersion(config, remoteData) {
-  const latestRelease = remoteData.releases?.length > 0 ? remoteData.releases[0] : null;
+  const releases = prioritizeReleases(remoteData.releases || []);
+  const latestRelease = releases[0] || null;
   const rawTag = latestRelease ? latestRelease.tag_name : (remoteData.ptJson?.version || "v1.0.0");
-  const stage = config.stage || "";
+  // O sufixo de estágio (ex.: "(Beta)") só existe em pré-releases.
+  // Sem dados de release (offline), mantém o estágio do registry como fallback.
+  const isPrerelease = latestRelease ? latestRelease.prerelease === true : true;
+  const stage = isPrerelease ? (config.stage || "") : "";
   const versionTag = stage && !rawTag.toLowerCase().includes(stage.toLowerCase())
     ? `${rawTag} (${stage})`
     : rawTag;
@@ -345,7 +384,7 @@ function assembleVersion(config, remoteData) {
     rawTag,
     mainImage: remoteData.mainImage,
     galleryPhotos,
-    releases: remoteData.releases || [],
+    releases,
     translations: {
       pt: remoteData.ptJson,
       es: remoteData.esJson,
@@ -358,9 +397,11 @@ function assembleVersion(config, remoteData) {
 /**
  * Busca releases do GitHub com resiliência máxima e fallback persistente:
  * 1. Tenta /releases?per_page=10
- * 2. Fallback para /releases/latest se a lista falhar
- * 3. Fallback para último cache de sucesso no localStorage se a API do GitHub retornar erro/rate-limit
- * 4. Salva no localStorage quando bem-sucedido
+ * 2. Se a lista não trouxer nenhuma release estável, consulta /releases/latest
+ *    (o GitHub só responde essa rota quando existe release estável publicada)
+ * 3. Fallback para /releases/latest se a lista falhar
+ * 4. Fallback para último cache de sucesso no localStorage se a API do GitHub retornar erro/rate-limit
+ * 5. Salva no localStorage quando bem-sucedido
  */
 async function fetchReleasesSafe(repo, slug) {
   const storageKey = `comm_last_good_releases_${slug}`;
@@ -387,7 +428,29 @@ async function fetchReleasesSafe(repo, slug) {
     }
   } catch {}
 
-  // 2. Se a lista falhou, tentar /releases/latest
+  // 2. Lista só com pré-releases: busca a última release estável oficial,
+  //    mesmo que ela seja mais antiga que as pré-releases publicadas.
+  const hasStable = (list) =>
+    Array.isArray(list) &&
+    list.some((r) => r && r.draft !== true && r.prerelease !== true);
+
+  if (freshReleases && freshReleases.length > 0 && !hasStable(freshReleases)) {
+    try {
+      const res = await fetch(`https://api.github.com/repos/${repo}/releases/latest`, {
+        headers: { Accept: "application/vnd.github.v3+json" },
+      });
+      if (res.ok) {
+        const data = await res.json();
+        const alreadyListed =
+          data?.id != null && freshReleases.some((r) => r && r.id === data.id);
+        if (data && data.tag_name && data.prerelease !== true && !alreadyListed) {
+          freshReleases = [data, ...freshReleases];
+        }
+      }
+    } catch {}
+  }
+
+  // 3. Se a lista falhou, tentar /releases/latest
   if (!freshReleases || freshReleases.length === 0) {
     try {
       const res = await fetch(`https://api.github.com/repos/${repo}/releases/latest`, {
@@ -402,7 +465,7 @@ async function fetchReleasesSafe(repo, slug) {
     } catch {}
   }
 
-  // 3. Se obteve releases válidas com assets, salva no storage
+  // 4. Se obteve releases válidas com assets, salva no storage
   if (freshReleases && freshReleases.length > 0) {
     try {
       localStorage.setItem(storageKey, JSON.stringify(freshReleases));
@@ -410,7 +473,7 @@ async function fetchReleasesSafe(repo, slug) {
     return freshReleases;
   }
 
-  // 4. Se a API do GitHub falhou (rate limit / reload / offline), usa o último bom conhecido
+  // 5. Se a API do GitHub falhou (rate limit / reload / offline), usa o último bom conhecido
   if (cachedReleases && cachedReleases.length > 0) {
     return cachedReleases;
   }
