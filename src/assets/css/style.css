@@ -2285,9 +2285,9 @@ Community Details Page Redesign
 .btn-download-action .dl-btn-left span {
     font-size: 13.5px;
     font-weight: 600;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    line-height: 1.35;
     display: inline-block;
     max-width: 100%;
 }
