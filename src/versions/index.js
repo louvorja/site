@@ -57,19 +57,20 @@ function isAsset64Bit(name) {
 
 /**
  * Detecta a arquitetura a partir do nome do asset publicado na release.
- * Retorna "Universal" | "ARM64" | "32-bit" | null
+ * Retorna "universal" | "arm64" | "amd64" | "32-bit" | null
  */
 export function detectAssetArch(name) {
   const n = String(name || "").toLowerCase();
   if (!n) return null;
-  if (n.includes("universal")) return "Universal";
+  if (n.includes("universal")) return "universal";
   if (
     n.includes("arm64") ||
     n.includes("aarch64") ||
     /(^|[-_.])arm([-_.]|$)/.test(n)
   ) {
-    return "ARM64";
+    return "arm64";
   }
+  if (n.includes("amd64")) return "amd64";
   if (
     !isAsset64Bit(n) &&
     (n.includes("ia32") ||
@@ -89,7 +90,7 @@ export function detectAssetArch(name) {
  */
 export const ARCH_DEFAULTS = {
   linux: "x86_64",
-  mac: "Intel",
+  mac: "intel",
   windows: "x64",
   exe: "x64",
   msi: "x64",
@@ -100,18 +101,18 @@ export const ARCH_DEFAULTS = {
   "tar.xz": "x86_64",
   flatpak: "x86_64",
   snap: "x86_64",
-  dmg: "Intel",
-  pkg: "Intel",
+  dmg: "intel",
+  pkg: "intel",
 };
 
 /**
  * Monta o rótulo do botão de download no formato:
- * [versão].[extensão] [arquitetura] (ex.: "v1.2.0 (Beta).deb x86_64").
+ * [versão].[extensão] (arquitetura) — ex.: "v1.2.0 (Beta).deb (x86_64)".
  */
 export function buildDownloadLabel({ version, ext, arch, portable } = {}) {
   const v = String(version || "").trim();
   const prefix = v ? `${v}.` : ".";
-  const archSuffix = arch ? ` ${arch}` : "";
+  const archSuffix = arch ? ` (${arch})` : "";
   const portableSuffix = portable ? " (portátil)" : "";
   return `${prefix}${ext}${archSuffix}${portableSuffix}`;
 }
@@ -253,7 +254,7 @@ export function getVersionDownloads(versionData, $t) {
           lower.includes("aarch64") ||
           lower.includes("apple"));
       const ext = lower.endsWith(".dmg") ? "dmg" : "pkg";
-      const arch = isUniversal ? "Universal" : isArm ? "ARM64" : "Intel";
+      const arch = isUniversal ? "universal" : isArm ? "arm64" : "intel";
 
       macLinks.push({
         label: buildDownloadLabel({ version: versionTag, ext, arch }),
@@ -274,7 +275,7 @@ export function getVersionDownloads(versionData, $t) {
       const isUniversal = lower.includes("universal");
       const isArm =
         !isUniversal && (lower.includes("arm64") || lower.includes("aarch64"));
-      const arch = isUniversal ? "Universal" : isArm ? "ARM64" : "Intel";
+      const arch = isUniversal ? "universal" : isArm ? "arm64" : "intel";
 
       macLinks.push({
         label: buildDownloadLabel({ version: versionTag, ext: "zip", arch }),
