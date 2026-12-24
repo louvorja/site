@@ -8,7 +8,20 @@
       <div class="row mb-4">
         <div class="col-12">
           <router-link :to="{ name: 'community' }" class="help-back-link">
-            <i class="fa fa-arrow-left"></i>
+            <svg
+              width="16"
+              height="16"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <path d="m12 19-7-7 7-7" />
+              <path d="M19 12H5" />
+            </svg>
             <span>{{ $t("community_versions.back_btn") }}</span>
           </router-link>
         </div>
@@ -122,8 +135,8 @@
                     {{ $t("community_versions.gallery_title") }}
                   </h5>
                 </div>
-                <span class="text-muted-custom" style="font-size: 13px">
-                  <i class="fa fa-search-plus mr-1"></i>
+                <span class="text-muted-custom d-inline-flex align-items-center gap-1" style="font-size: 13px">
+                  <i class="fa fa-search-plus me-1"></i>
                   {{ $t("community_versions.gallery_hint") }}
                 </span>
               </div>
@@ -576,13 +589,7 @@
                       padding: 10px 22px;
                     "
                   >
-                    <i
-                      :class="
-                        showAllReleases
-                          ? 'fa fa-chevron-up'
-                          : 'fa fa-history text-warning'
-                      "
-                    ></i>
+                    <i class="fa fa-history text-warning"></i>
                     <span class="font-weight-bold">
                       {{
                         showAllReleases
@@ -592,13 +599,23 @@
                             })
                       }}
                     </span>
-                    <i
-                      :class="
-                        showAllReleases
-                          ? 'fa fa-chevron-up'
-                          : 'fa fa-chevron-down'
-                      "
-                    ></i>
+                    <svg
+                      width="16"
+                      height="16"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="2"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                      aria-hidden="true"
+                      :style="{
+                        transform: showAllReleases ? 'rotate(180deg)' : 'rotate(0deg)',
+                        transition: 'transform 0.2s ease',
+                      }"
+                    >
+                      <path d="m6 9 6 6 6-6" />
+                    </svg>
                   </button>
                 </div>
               </div>
@@ -676,9 +693,23 @@
                 type="button"
                 class="comm-lightbox-close"
                 @click="closeLightbox"
+                aria-label="Fechar"
                 title="Fechar (Esc)"
               >
-                <i class="fa fa-times"></i>
+                <svg
+                  width="18"
+                  height="18"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  aria-hidden="true"
+                >
+                  <path d="M18 6 6 18" />
+                  <path d="m6 6 12 12" />
+                </svg>
               </button>
 
               <!-- Botão Foto Anterior -->
@@ -687,9 +718,22 @@
                 type="button"
                 class="comm-lightbox-nav prev"
                 @click.stop="prevLightbox"
+                aria-label="Foto anterior"
                 title="Foto anterior (Seta esquerda)"
               >
-                <i class="fa fa-chevron-left"></i>
+                <svg
+                  width="20"
+                  height="20"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  aria-hidden="true"
+                >
+                  <path d="m15 18-6-6 6-6" />
+                </svg>
               </button>
 
               <!-- Conteúdo da Imagem Expandida -->
@@ -713,9 +757,22 @@
                 type="button"
                 class="comm-lightbox-nav next"
                 @click.stop="nextLightbox"
+                aria-label="Próxima foto"
                 title="Próxima foto (Seta direita)"
               >
-                <i class="fa fa-chevron-right"></i>
+                <svg
+                  width="20"
+                  height="20"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  aria-hidden="true"
+                >
+                  <path d="m9 18 6-6-6-6" />
+                </svg>
               </button>
             </div>
           </transition>
@@ -733,8 +790,22 @@
           <router-link
             :to="{ name: 'community' }"
             class="btn-all-topics d-inline-flex"
+            style="width: auto"
           >
-            <i class="fa fa-arrow-left"></i>
+            <svg
+              width="16"
+              height="16"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <path d="m12 19-7-7 7-7" />
+              <path d="M19 12H5" />
+            </svg>
             <span>Voltar para a Comunidade</span>
           </router-link>
         </div>
